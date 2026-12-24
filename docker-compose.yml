@@ -1,0 +1,45 @@
+services:
+  mysql-service:
+    image: mysql:8.0
+    command: --performance-schema=OFF     # economise de la RAM
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: springdb
+      MYSQL_USER: spring
+      MYSQL_PASSWORD: spring123
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks: [devops-net]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uspring -pspring123 --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  spring-service:
+    image: jendoubilayla/jendoubilayla-4actuariat-gestionprojets-backend:1.0
+    depends_on:
+      mysql-service:
+        condition: service_healthy        # attend que MySQL soit PRET
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-service:3306/springdb
+      SPRING_DATASOURCE_USERNAME: spring
+      SPRING_DATASOURCE_PASSWORD: spring123
+    ports:
+      - "8089:8080"                       # 8080 est pris par Jenkins
+    mem_limit: 640m
+    networks: [devops-net]
+
+  frontend:
+    image: jendoubilayla/jendoubilayla-4actuariat-gestionprojets-frontend:1.0
+    depends_on:
+      - spring-service
+    ports:
+      - "4200:80"
+    networks: [devops-net]
+
+networks:
+  devops-net:
+
+volumes:
+  mysql-data:
