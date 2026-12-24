@@ -8,16 +8,20 @@ pipeline {
 
     options {
         disableConcurrentBuilds()
-        timeout(time: 90, unit: 'MINUTES')
+        timeout(time: 120, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
     environment {
         MAVEN_OPTS = '-Xmx512m'
         SONAR_URL  = 'http://192.168.33.10:9000'
+        BACKEND    = 'jendoubilayla/jendoubilayla-4actuariat-gestionprojets-backend'
+        FRONTEND   = 'jendoubilayla/jendoubilayla-4actuariat-gestionprojets-frontend'
+        TAG        = "1.0.${BUILD_NUMBER}"
     }
 
     stages {
+        // ---------------- INTEGRATION CONTINUE ----------------
         stage('1 - GIT') {
             steps { checkout scm }
         }
@@ -31,10 +35,11 @@ pipeline {
             post { always { junit 'backend/target/surefire-reports/*.xml' } }
         }
 
-        // SonarQube a la demande : allume seulement pendant l'analyse
+        // PC de 8 Go : le cluster est mis en pause pendant que SonarQube tourne
         stage('4 - Demarrer SonarQube') {
             steps {
                 sh '''
+                    docker stop -t 60 minikube || true
                     docker start sonarqube
                     for i in $(seq 1 90); do
                         curl -s $SONAR_URL/api/system/status | grep -q '"status":"UP"' && exit 0
@@ -72,9 +77,77 @@ pipeline {
                 archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
             }
         }
+
+        // ---------------- LIVRAISON CONTINUE ----------------
+        stage('8 - Images Docker') {
+            steps {
+                retry(3) { sh 'docker build -t $BACKEND:$TAG backend' }
+                retry(3) { sh 'docker build -t $FRONTEND:$TAG frontend' }
+            }
+        }
+
+        stage('9 - Push DockerHub') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'HUB_USER', passwordVariable: 'HUB_PASS')]) {
+                    retry(3) {
+                        sh '''
+                            echo "$HUB_PASS" | docker login -u "$HUB_USER" --password-stdin
+                            docker push $BACKEND:$TAG
+                            docker push $FRONTEND:$TAG
+                        '''
+                    }
+                }
+            }
+            post { always { sh 'docker logout || true' } }
+        }
+
+        // ---------------- DEPLOIEMENT CONTINU ----------------
+        stage('10 - Demarrer Kubernetes') {
+            steps {
+                sh '''
+                    sudo -n -u vagrant -H /usr/local/bin/minikube start
+                    kubectl wait --for=condition=Ready node/minikube --timeout=300s
+                    # Copie directe des images dans le cluster : pas de second telechargement
+                    docker save $BACKEND:$TAG  | docker exec -i minikube ctr -n k8s.io images import -
+                    docker save $FRONTEND:$TAG | docker exec -i minikube ctr -n k8s.io images import -
+                '''
+            }
+        }
+
+        stage('11 - Deploiement') {
+            steps {
+                sh '''
+                    kubectl apply -f k8s/mysql-deployment.yaml
+                    kubectl rollout status deployment/mysql -n devops --timeout=300s
+                    sed "s|-backend:1.0$|-backend:$TAG|"   k8s/spring-deployment.yaml   | kubectl apply -f -
+                    sed "s|-frontend:1.0$|-frontend:$TAG|" k8s/frontend-deployment.yaml | kubectl apply -f -
+                    if ! kubectl rollout status deployment/spring -n devops --timeout=600s; then
+                        echo "Nouvelle version en panne : retour a la precedente"
+                        kubectl rollout undo deployment/spring -n devops
+                        exit 1
+                    fi
+                    kubectl rollout status deployment/frontend -n devops --timeout=300s
+                    kubectl get pods -n devops -o wide
+                '''
+            }
+        }
+
+        stage('12 - Test final') {
+            steps {
+                retry(5) {
+                    sleep 5
+                    sh '''
+                        curl -fsS http://192.168.33.10:30081/entreprise/all
+                        curl -fsS http://192.168.33.10:30080/api/entreprise/all
+                    '''
+                }
+            }
+        }
     }
 
     post {
-        always { sh 'docker stop sonarqube || true' }
+        always  { sh 'docker stop sonarqube || true' }
+        success { echo "Version ${TAG} en ligne : http://192.168.33.10:30080" }
     }
 }
