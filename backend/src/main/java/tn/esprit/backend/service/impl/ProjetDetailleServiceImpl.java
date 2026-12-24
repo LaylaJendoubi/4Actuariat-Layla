@@ -1,7 +1,9 @@
 package tn.esprit.backend.service.impl;
 
 import lombok.AllArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.backend.entity.Projet;
 import tn.esprit.backend.entity.ProjetDetaille;
 import tn.esprit.backend.repository.ProjetDetailleRepository;
@@ -49,9 +51,15 @@ public class ProjetDetailleServiceImpl implements IProjetDetailleService {
 
     @Override
     public ProjetDetaille assignProjetDetailleToProjet(Long projetDetailleId, Long projetId) {
-        ProjetDetaille projetDetaille = projetDetailleRepository.findById(projetDetailleId).orElse(null);
-        Projet projet = projetRepository.findById(projetId).orElse(null);
+        ProjetDetaille projetDetaille = projetDetailleRepository.findById(projetDetailleId)
+                .orElseThrow(() -> introuvable("ProjetDetaille", projetDetailleId));
+        Projet projet = projetRepository.findById(projetId)
+                .orElseThrow(() -> introuvable("Projet", projetId));
         projetDetaille.setProjet(projet);
         return projetDetailleRepository.save(projetDetaille);
+    }
+
+    private static ResponseStatusException introuvable(String type, Long id) {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, type + " introuvable : " + id);
     }
 }
