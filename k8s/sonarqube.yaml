@@ -1,0 +1,75 @@
+# Pod SonarQube (architecture demandee)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sonarqube-pvc
+  namespace: devops
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sonarqube
+  namespace: devops
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate            # une seule instance a la fois sur le volume
+  selector:
+    matchLabels:
+      app: sonarqube
+  template:
+    metadata:
+      labels:
+        app: sonarqube
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: sonarqube
+          image: sonarqube:26.12.0.136340-community
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9000
+          env:
+            - { name: SONAR_ES_BOOTSTRAP_CHECKS_DISABLE, value: "true" }
+            # Memoire reduite pour un petit cluster
+            - { name: SONAR_WEB_JAVAOPTS, value: "-Xms128m -Xmx384m" }
+            - { name: SONAR_CE_JAVAOPTS, value: "-Xms64m -Xmx256m" }
+            - { name: SONAR_SEARCH_JAVAOPTS, value: "-Xms384m -Xmx384m" }
+          startupProbe:       # jusqu'a 15 minutes pour demarrer
+            httpGet: { path: /api/system/status, port: 9000 }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /api/system/status, port: 9000 }
+            periodSeconds: 15
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { memory: 1600Mi }
+          volumeMounts:
+            - { name: sonar-data, mountPath: /opt/sonarqube/data }
+      volumes:
+        - name: sonar-data
+          persistentVolumeClaim:
+            claimName: sonarqube-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sonarqube-service
+  namespace: devops
+spec:
+  type: NodePort
+  selector:
+    app: sonarqube
+  ports:
+    - port: 9000
+      targetPort: 9000
+      nodePort: 30900
