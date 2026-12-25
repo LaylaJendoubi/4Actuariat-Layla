@@ -1,0 +1,31 @@
+global:
+  smtp_smarthost: smtp.gmail.com:587
+  smtp_from: leilajendoubi027@gmail.com
+  smtp_auth_username: leilajendoubi027@gmail.com
+  # Le mot de passe vient du Secret Kubernetes, jamais de Git
+  smtp_auth_password_file: /etc/alertmanager-secret/smtp-password
+  smtp_require_tls: true
+
+route:
+  receiver: email
+  group_by: [alertname]     # un email par type d'alerte
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h       # rappel si le probleme dure
+
+receivers:
+  - name: email
+    email_configs:
+      - to: jendoubilayla@gmail.com
+        send_resolved: true
+        headers:
+          Subject: '{{ if eq .Status "firing" }}[ALERTE]{{ else }}[RESOLU]{{ end }} {{ .CommonLabels.alertname }}'
+        html: |
+          <h2>{{ if eq .Status "firing" }}🔴 Alerte{{ else }}🟢 Probleme resolu{{ end }} : {{ .CommonLabels.alertname }}</h2>
+          {{ range .Alerts }}
+          <p><b>Probleme :</b> {{ .Annotations.summary }}</p>
+          <p><b>Gravite :</b> {{ .Labels.severity }}</p>
+          <p><b>Que faire :</b> {{ .Annotations.action }}</p>
+          {{ end }}
+          <p><a href="http://192.168.33.10:30030/d/vue-ensemble">Ouvrir le tableau de bord Grafana</a></p>
+          <p>Projet DevOps - Layla Jendoubi - 4Actuariat</p>

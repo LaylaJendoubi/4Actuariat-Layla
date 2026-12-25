@@ -1,0 +1,53 @@
+groups:
+  # 1. L'application fonctionne-t-elle ?
+  - name: disponibilite
+    rules:
+      - alert: BackendIndisponible
+        expr: sum(up{job="spring-boot"}) == 0 or absent(up{job="spring-boot"})
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Le backend Spring Boot est totalement arrete"
+          action: "kubectl get pods -n devops ; kubectl logs deploy/spring -n devops"
+
+      - alert: BaseDeDonneesInaccessible
+        expr: min(appgestion_base_disponible) == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: "Spring Boot n'arrive plus a joindre MySQL"
+          action: "kubectl logs deploy/mysql -n devops"
+
+  # 2. Fonctionne-t-elle bien ?
+  - name: performance
+    rules:
+      - alert: TauxErreursEleve
+        expr: |
+          100 * sum(rate(http_server_requests_seconds_count{job="spring-boot",status=~"5..",uri!~"/actuator.*"}[1m]))
+              / sum(rate(http_server_requests_seconds_count{job="spring-boot",uri!~"/actuator.*"}[1m])) > 10
+        for: 30s
+        labels: { severity: critical, remediation: auto }
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} % des requetes echouent (seuil 10 %)"
+          action: "Revenir a la version precedente"
+
+      - alert: LatenceElevee
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(http_server_requests_seconds_bucket{job="spring-boot",uri!~"/actuator.*"}[5m]))) > 1
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "95 % des requetes prennent jusqu'a {{ $value | printf \"%.1f\" }} s (seuil 1 s)"
+          action: "Regarder processeur et memoire dans Grafana"
+
+  # 3. BONUS : alerte METIER
+  - name: metier
+    rules:
+      - alert: BudgetGlobalDepasse
+        expr: max(appgestion_budget_dinars) > 100000
+        for: 15s
+        labels: { severity: warning }
+        annotations:
+          summary: "Budget total des projets : {{ $value | printf \"%.0f\" }} DT (plafond 100000 DT)"
+          action: "Prevenir le chef de projet"

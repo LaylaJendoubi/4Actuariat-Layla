@@ -1,4 +1,5 @@
-# Un SEUL Pod "monitoring" contient Prometheus ET Grafana (architecture demandee)
+# Un SEUL Pod "monitoring" contient Prometheus ET Grafana (architecture demandee),
+# plus Alertmanager qui envoie les emails
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -82,7 +83,23 @@ spec:
             - { name: grafana-datasources, mountPath: /etc/grafana/provisioning/datasources }
             - { name: grafana-providers, mountPath: /etc/grafana/provisioning/dashboards }
             - { name: grafana-dashboards, mountPath: /var/lib/dashboards }
+        - name: alertmanager
+          image: prom/alertmanager:v0.28.1
+          args:
+            - --config.file=/etc/alertmanager/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --cluster.listen-address=
+          ports:
+            - containerPort: 9093
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 96Mi }
+          volumeMounts:
+            - { name: alertmanager-config, mountPath: /etc/alertmanager }
+            - { name: alertmanager-secret, mountPath: /etc/alertmanager-secret, readOnly: true }
       volumes:
+        - { name: alertmanager-config, configMap: { name: alertmanager-config } }
+        - { name: alertmanager-secret, secret: { secretName: alertmanager-secret } }
         - { name: prometheus-config, configMap: { name: prometheus-config } }
         - { name: grafana-datasources, configMap: { name: grafana-datasources } }
         - { name: grafana-providers, configMap: { name: grafana-providers } }
@@ -101,3 +118,4 @@ spec:
   ports:
     - { name: grafana, port: 3000, targetPort: 3000, nodePort: 30030 }
     - { name: prometheus, port: 9090, targetPort: 9090, nodePort: 30090 }
+    - { name: alertmanager, port: 9093, targetPort: 9093, nodePort: 30093 }

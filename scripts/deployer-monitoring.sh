@@ -7,6 +7,7 @@ configmap() {   # configmap <nom> <fichier ou dossier>
     kubectl create configmap "$1" -n devops --from-file="$2" --dry-run=client -o yaml | kubectl apply -f -
 }
 configmap prometheus-config   monitoring/prometheus
+configmap alertmanager-config monitoring/alertmanager
 configmap grafana-datasources monitoring/grafana/datasource.yml
 configmap grafana-providers   monitoring/grafana/provider.yml
 configmap grafana-dashboards  monitoring/grafana/dashboards
