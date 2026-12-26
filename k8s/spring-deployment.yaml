@@ -48,20 +48,28 @@ spec:
           image: jendoubilayla/jendoubilayla-4actuariat-gestionprojets-backend:1.0
           ports:
             - containerPort: 8080
+          env:
+            # Interrupteur de panne : 0 = fonctionnement normal
+            - { name: CHAOS_TAUX_ERREUR, value: "0" }
           envFrom:
             - configMapRef:
                 name: spring-config
             - secretRef:
                 name: spring-secret
-          startupProbe:
-            tcpSocket:
-              port: 8080
+          startupProbe:       # laisse jusqu'a 5 minutes pour demarrer
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
             periodSeconds: 5
+            timeoutSeconds: 5
             failureThreshold: 60
-          readinessProbe:
-            tcpSocket:
-              port: 8080
+          readinessProbe:     # KO -> plus de trafic vers ce Pod
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
             periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:      # KO -> Kubernetes redemarre le conteneur
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 512Mi }
