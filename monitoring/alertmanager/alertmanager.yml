@@ -8,12 +8,24 @@ global:
 
 route:
   receiver: email
-  group_by: [alertname]     # un email par type d'alerte
+  group_by: [alertname]     # un message par type d'alerte
   group_wait: 10s
   group_interval: 1m
   repeat_interval: 4h       # rappel si le probleme dure
+  routes:
+    # Alertes reparables : on appelle Jenkins, PUIS on continue vers l'email
+    - matchers: [remediation="auto"]
+      receiver: jenkins
+      continue: true
+    - receiver: email
 
 receivers:
+  - name: jenkins
+    webhook_configs:
+      # Adresse et code secret lus dans le Secret Kubernetes
+      - url_file: /etc/alertmanager-secret/webhook-jenkins
+        send_resolved: false
+
   - name: email
     email_configs:
       - to: jendoubilayla@gmail.com
