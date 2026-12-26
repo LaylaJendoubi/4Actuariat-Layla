@@ -12,6 +12,9 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
+    // Un "git push" sur GitHub lance ce pipeline (webhook)
+    triggers { githubPush() }
+
     environment {
         MAVEN_OPTS = '-Xmx512m'
         SONAR_URL  = 'http://192.168.33.10:9000'
@@ -123,8 +126,8 @@ pipeline {
                     sed "s|-backend:1.0$|-backend:$TAG|"   k8s/spring-deployment.yaml   | kubectl apply -f -
                     sed "s|-frontend:1.0$|-frontend:$TAG|" k8s/frontend-deployment.yaml | kubectl apply -f -
                     if ! kubectl rollout status deployment/spring -n devops --timeout=600s; then
-                        echo "Nouvelle version en panne : retour a la precedente"
-                        kubectl rollout undo deployment/spring -n devops
+                        echo "La nouvelle version ne demarre pas : retour a la version stable"
+                        bash scripts/remedier.sh deploiement-echoue
                         exit 1
                     fi
                     kubectl rollout status deployment/frontend -n devops --timeout=300s
@@ -133,15 +136,26 @@ pipeline {
             }
         }
 
-        stage('12 - Test final') {
+        stage('12 - Monitoring') {
+            steps { sh 'bash scripts/deployer-monitoring.sh' }
+        }
+
+        stage('13 - Test final') {
             steps {
                 retry(5) {
-                    sleep 5
+                    sleep 10
                     sh '''
                         curl -fsS http://192.168.33.10:30081/entreprise/all
                         curl -fsS http://192.168.33.10:30080/api/entreprise/all
+                        curl -fsS http://192.168.33.10:30081/actuator/prometheus | grep appgestion_base_disponible
+                        curl -fsS http://192.168.33.10:30090/-/ready
                     '''
                 }
+                // Tout repond : cette version devient la reference de l'auto-reparation
+                sh 'bash scripts/marquer-stable.sh'
+            }
+            post {
+                failure { sh 'bash scripts/remedier.sh test-final-echoue || true' }
             }
         }
     }
