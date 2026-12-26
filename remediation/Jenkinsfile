@@ -1,0 +1,33 @@
+// BONUS - Auto-reparation. Alertmanager appelle ce job quand trop de requetes echouent.
+// Le job revient a la derniere version stable, sans intervention humaine.
+pipeline {
+    agent any
+    options { disableConcurrentBuilds() }
+    triggers {
+        // Plugin "Generic Webhook Trigger" : lit le message envoye par Alertmanager
+        GenericTrigger(
+            genericVariables: [
+                [key: 'ALERTE', value: '$.commonLabels.alertname'],
+                [key: 'STATUT', value: '$.status'],
+                [key: 'DEBUT',  value: '$.alerts[0].startsAt']
+            ],
+            causeString: 'Alerte Prometheus : $ALERTE',
+            tokenCredentialId: 'token-remediation',
+            regexpFilterText: '$STATUT',
+            regexpFilterExpression: '^firing$'
+        )
+    }
+    stages {
+        stage('Diagnostic') {
+            steps {
+                sh 'kubectl get pods -n devops -o wide'
+                sh 'kubectl rollout history deployment/spring -n devops'
+            }
+        }
+        stage('Retour a la version stable') {
+            steps {
+                sh 'bash scripts/remedier.sh "${ALERTE:-manuel}" "${DEBUT:-}"'
+            }
+        }
+    }
+}
