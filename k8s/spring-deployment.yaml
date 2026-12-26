@@ -48,6 +48,9 @@ spec:
           image: jendoubilayla/jendoubilayla-4actuariat-gestionprojets-backend:1.0
           ports:
             - containerPort: 8080
+          lifecycle:          # laisse 10 s au reseau pour oublier ce Pod avant de l arreter
+            preStop:
+              sleep: { seconds: 10 }
           env:
             # Interrupteur de panne : 0 = fonctionnement normal
             - { name: CHAOS_TAUX_ERREUR, value: "0" }
