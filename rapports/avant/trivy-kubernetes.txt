@@ -1,0 +1,456 @@
+
+Report Summary
+
+┌──────────────────────────┬────────────┬───────────────────┐
+│          Target          │    Type    │ Misconfigurations │
+├──────────────────────────┼────────────┼───────────────────┤
+│ frontend-deployment.yaml │ kubernetes │         3         │
+├──────────────────────────┼────────────┼───────────────────┤
+│ monitoring.yaml          │ kubernetes │         7         │
+├──────────────────────────┼────────────┼───────────────────┤
+│ mysql-deployment.yaml    │ kubernetes │         3         │
+├──────────────────────────┼────────────┼───────────────────┤
+│ sonarqube.yaml           │ kubernetes │         2         │
+├──────────────────────────┼────────────┼───────────────────┤
+│ spring-deployment.yaml   │ kubernetes │         5         │
+└──────────────────────────┴────────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+frontend-deployment.yaml (kubernetes)
+=====================================
+Tests: 24 (SUCCESSES: 21, FAILURES: 3)
+Failures: 3 (HIGH: 3, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'frontend' of Deployment 'frontend' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ frontend-deployment.yaml:17-28
+────────────────────────────────────────
+  17 ┌         - name: frontend
+  18 │           image: jendoubilayla/jendoubilayla-4actuariat-gestionprojets-frontend:1.0
+  19 │           ports:
+  20 │             - containerPort: 80
+  21 │           readinessProbe:
+  22 │             httpGet:
+  23 │               path: /
+  24 │               port: 80
+  25 └             periodSeconds: 5
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): container frontend in devops namespace is using the default security context
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ frontend-deployment.yaml:17-28
+────────────────────────────────────────
+  17 ┌         - name: frontend
+  18 │           image: jendoubilayla/jendoubilayla-4actuariat-gestionprojets-frontend:1.0
+  19 │           ports:
+  20 │             - containerPort: 80
+  21 │           readinessProbe:
+  22 │             httpGet:
+  23 │               path: /
+  24 │               port: 80
+  25 └             periodSeconds: 5
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): deployment frontend in devops namespace is using the default security context, which allows root privileges
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ frontend-deployment.yaml:15-28
+────────────────────────────────────────
+  15 ┌     spec:
+  16 │       containers:
+  17 │         - name: frontend
+  18 │           image: jendoubilayla/jendoubilayla-4actuariat-gestionprojets-frontend:1.0
+  19 │           ports:
+  20 │             - containerPort: 80
+  21 │           readinessProbe:
+  22 │             httpGet:
+  23 └               path: /
+  ..   
+────────────────────────────────────────
+
+
+
+monitoring.yaml (kubernetes)
+============================
+Tests: 37 (SUCCESSES: 30, FAILURES: 7)
+Failures: 7 (HIGH: 7, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'alertmanager' of Deployment 'monitoring' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ monitoring.yaml:86-99
+────────────────────────────────────────
+  86 ┌         - name: alertmanager
+  87 │           image: prom/alertmanager:v0.28.1
+  88 │           args:
+  89 │             - --config.file=/etc/alertmanager/alertmanager.yml
+  90 │             - --storage.path=/alertmanager
+  91 │             - --cluster.listen-address=
+  92 │           ports:
+  93 │             - containerPort: 9093
+  94 └           resources:
+  ..   
+────────────────────────────────────────
+
+
+KSV-0014 (HIGH): Container 'grafana' of Deployment 'monitoring' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ monitoring.yaml:67-85
+────────────────────────────────────────
+  67 ┌         - name: grafana
+  68 │           image: grafana/grafana:12.0.0
+  69 │           env:
+  70 │             - { name: GF_SECURITY_ADMIN_USER, value: admin }
+  71 │             - name: GF_SECURITY_ADMIN_PASSWORD
+  72 │               valueFrom:
+  73 │                 secretKeyRef: { name: grafana-secret, key: password }
+  74 │             - { name: GF_ANALYTICS_REPORTING_ENABLED, value: "false" }
+  75 └             - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false" }
+  ..   
+────────────────────────────────────────
+
+
+KSV-0014 (HIGH): Container 'prometheus' of Deployment 'monitoring' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ monitoring.yaml:53-66
+────────────────────────────────────────
+  53 ┌         - name: prometheus
+  54 │           image: prom/prometheus:v3.5.0
+  55 │           args:
+  56 │             - --config.file=/etc/prometheus/prometheus.yml
+  57 │             - --storage.tsdb.path=/prometheus
+  58 │             - --storage.tsdb.retention.time=2d
+  59 │           ports:
+  60 │             - containerPort: 9090
+  61 └           resources:
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): container monitoring in devops namespace is using the default security context
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ monitoring.yaml:67-85
+────────────────────────────────────────
+  67 ┌         - name: grafana
+  68 │           image: grafana/grafana:12.0.0
+  69 │           env:
+  70 │             - { name: GF_SECURITY_ADMIN_USER, value: admin }
+  71 │             - name: GF_SECURITY_ADMIN_PASSWORD
+  72 │               valueFrom:
+  73 │                 secretKeyRef: { name: grafana-secret, key: password }
+  74 │             - { name: GF_ANALYTICS_REPORTING_ENABLED, value: "false" }
+  75 └             - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false" }
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): container monitoring in devops namespace is using the default security context
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ monitoring.yaml:86-99
+────────────────────────────────────────
+  86 ┌         - name: alertmanager
+  87 │           image: prom/alertmanager:v0.28.1
+  88 │           args:
+  89 │             - --config.file=/etc/alertmanager/alertmanager.yml
+  90 │             - --storage.path=/alertmanager
+  91 │             - --cluster.listen-address=
+  92 │           ports:
+  93 │             - containerPort: 9093
+  94 └           resources:
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): container monitoring in devops namespace is using the default security context
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ monitoring.yaml:53-66
+────────────────────────────────────────
+  53 ┌         - name: prometheus
+  54 │           image: prom/prometheus:v3.5.0
+  55 │           args:
+  56 │             - --config.file=/etc/prometheus/prometheus.yml
+  57 │             - --storage.tsdb.path=/prometheus
+  58 │             - --storage.tsdb.retention.time=2d
+  59 │           ports:
+  60 │             - containerPort: 9090
+  61 └           resources:
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): deployment monitoring in devops namespace is using the default security context, which allows root privileges
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ monitoring.yaml:50-107
+────────────────────────────────────────
+  50 ┌     spec:
+  51 │       serviceAccountName: prometheus
+  52 │       containers:
+  53 │         - name: prometheus
+  54 │           image: prom/prometheus:v3.5.0
+  55 │           args:
+  56 │             - --config.file=/etc/prometheus/prometheus.yml
+  57 │             - --storage.tsdb.path=/prometheus
+  58 └             - --storage.tsdb.retention.time=2d
+  ..   
+────────────────────────────────────────
+
+
+
+mysql-deployment.yaml (kubernetes)
+==================================
+Tests: 24 (SUCCESSES: 21, FAILURES: 3)
+Failures: 3 (HIGH: 3, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'mysql' of Deployment 'mysql' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ mysql-deployment.yaml:58-78
+────────────────────────────────────────
+  58 ┌         - name: mysql
+  59 │           image: mysql:8.0
+  60 │           args: ["--performance-schema=OFF"]
+  61 │           env:
+  62 │             - name: MYSQL_DATABASE
+  63 │               value: springdb
+  64 │           envFrom:
+  65 │             - secretRef:
+  66 └                 name: mysql-secret
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): container mysql in devops namespace is using the default security context
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ mysql-deployment.yaml:58-78
+────────────────────────────────────────
+  58 ┌         - name: mysql
+  59 │           image: mysql:8.0
+  60 │           args: ["--performance-schema=OFF"]
+  61 │           env:
+  62 │             - name: MYSQL_DATABASE
+  63 │               value: springdb
+  64 │           envFrom:
+  65 │             - secretRef:
+  66 └                 name: mysql-secret
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): deployment mysql in devops namespace is using the default security context, which allows root privileges
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ mysql-deployment.yaml:56-82
+────────────────────────────────────────
+  56 ┌     spec:
+  57 │       containers:
+  58 │         - name: mysql
+  59 │           image: mysql:8.0
+  60 │           args: ["--performance-schema=OFF"]
+  61 │           env:
+  62 │             - name: MYSQL_DATABASE
+  63 │               value: springdb
+  64 └           envFrom:
+  ..   
+────────────────────────────────────────
+
+
+
+sonarqube.yaml (kubernetes)
+===========================
+Tests: 23 (SUCCESSES: 21, FAILURES: 2)
+Failures: 2 (HIGH: 2, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'sonarqube' of Deployment 'sonarqube' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ sonarqube.yaml:33-57
+────────────────────────────────────────
+  33 ┌         - name: sonarqube
+  34 │           image: sonarqube:26.12.0.136340-community
+  35 │           imagePullPolicy: IfNotPresent
+  36 │           ports:
+  37 │             - containerPort: 9000
+  38 │           env:
+  39 │             - { name: SONAR_ES_BOOTSTRAP_CHECKS_DISABLE, value: "true" }
+  40 │             # Memoire reduite pour un petit cluster
+  41 └             - { name: SONAR_WEB_JAVAOPTS, value: "-Xms128m -Xmx384m" }
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): container sonarqube in devops namespace is using the default security context
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ sonarqube.yaml:33-57
+────────────────────────────────────────
+  33 ┌         - name: sonarqube
+  34 │           image: sonarqube:26.12.0.136340-community
+  35 │           imagePullPolicy: IfNotPresent
+  36 │           ports:
+  37 │             - containerPort: 9000
+  38 │           env:
+  39 │             - { name: SONAR_ES_BOOTSTRAP_CHECKS_DISABLE, value: "true" }
+  40 │             # Memoire reduite pour un petit cluster
+  41 └             - { name: SONAR_WEB_JAVAOPTS, value: "-Xms128m -Xmx384m" }
+  ..   
+────────────────────────────────────────
+
+
+
+spring-deployment.yaml (kubernetes)
+===================================
+Tests: 27 (SUCCESSES: 22, FAILURES: 5)
+Failures: 5 (HIGH: 5, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'attendre-mysql' of Deployment 'spring' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ spring-deployment.yaml:43-45
+────────────────────────────────────────
+  43 ┌         - name: attendre-mysql
+  44 │           image: alpine:3.18
+  45 └           command: ["sh", "-c", "until nc -z mysql-service 3306; do echo attente MySQL; sleep 2; done"]
+────────────────────────────────────────
+
+
+KSV-0014 (HIGH): Container 'spring' of Deployment 'spring' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ spring-deployment.yaml:47-78
+────────────────────────────────────────
+  47 ┌         - name: spring
+  48 │           image: jendoubilayla/jendoubilayla-4actuariat-gestionprojets-backend:1.0
+  49 │           ports:
+  50 │             - containerPort: 8080
+  51 │           lifecycle:          # laisse 10 s au reseau pour oublier ce Pod avant de l arreter
+  52 │             preStop:
+  53 │               sleep: { seconds: 10 }
+  54 │           env:
+  55 └             # Interrupteur de panne : 0 = fonctionnement normal
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): container spring in devops namespace is using the default security context
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ spring-deployment.yaml:43-45
+────────────────────────────────────────
+  43 ┌         - name: attendre-mysql
+  44 │           image: alpine:3.18
+  45 └           command: ["sh", "-c", "until nc -z mysql-service 3306; do echo attente MySQL; sleep 2; done"]
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): container spring in devops namespace is using the default security context
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ spring-deployment.yaml:47-78
+────────────────────────────────────────
+  47 ┌         - name: spring
+  48 │           image: jendoubilayla/jendoubilayla-4actuariat-gestionprojets-backend:1.0
+  49 │           ports:
+  50 │             - containerPort: 8080
+  51 │           lifecycle:          # laisse 10 s au reseau pour oublier ce Pod avant de l arreter
+  52 │             preStop:
+  53 │               sleep: { seconds: 10 }
+  54 │           env:
+  55 └             # Interrupteur de panne : 0 = fonctionnement normal
+  ..   
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): deployment spring in devops namespace is using the default security context, which allows root privileges
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ spring-deployment.yaml:41-78
+────────────────────────────────────────
+  41 ┌     spec:
+  42 │       initContainers:
+  43 │         - name: attendre-mysql
+  44 │           image: alpine:3.18
+  45 │           command: ["sh", "-c", "until nc -z mysql-service 3306; do echo attente MySQL; sleep 2; done"]
+  46 │       containers:
+  47 │         - name: spring
+  48 │           image: jendoubilayla/jendoubilayla-4actuariat-gestionprojets-backend:1.0
+  49 └           ports:
+  ..   
+────────────────────────────────────────
+
+
