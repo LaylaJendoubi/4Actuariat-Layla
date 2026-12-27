@@ -1,0 +1,62 @@
+# Infrastructure as Code : prepare la VM Ubuntu du projet.
+# Lancer : ansible-playbook ansible/preparer-vm.yml
+- name: Preparer la VM du projet DevOps
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Installer les outils de base
+      ansible.builtin.apt:
+        name: [git, curl, maven, openjdk-21-jdk-headless]
+        state: present
+        update_cache: true
+        cache_valid_time: 604800
+
+    - name: Regler la memoire demandee par SonarQube
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-sonarqube.conf
+        content: "vm.max_map_count=524288\n"
+        mode: "0644"
+      notify: Recharger sysctl
+
+    - name: Creer le dossier du reglage DNS
+      ansible.builtin.file:
+        path: /etc/systemd/resolved.conf.d
+        state: directory
+        mode: "0755"
+
+    - name: Utiliser un DNS fiable
+      ansible.builtin.copy:
+        dest: /etc/systemd/resolved.conf.d/dns.conf
+        content: "[Resolve]\nDNS=8.8.8.8 8.8.4.4\nDomains=~.\n"
+        mode: "0644"
+      notify: Redemarrer le DNS
+
+    - name: Autoriser Jenkins et vagrant a utiliser Docker
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: docker
+        append: true
+      loop: [jenkins, vagrant]
+
+    - name: Autoriser Jenkins a demarrer Minikube, et rien d'autre
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/jenkins-minikube
+        content: "jenkins ALL=(vagrant) NOPASSWD: /usr/local/bin/minikube start\n"
+        mode: "0440"
+        validate: "visudo -cf %s"
+
+    - name: Verifier que Docker, kubectl et minikube sont installes
+      ansible.builtin.command: "which {{ item }}"
+      loop: [docker, kubectl, minikube]
+      changed_when: false
+
+  handlers:
+    - name: Recharger sysctl
+      ansible.builtin.command: sysctl -p /etc/sysctl.d/99-sonarqube.conf
+
+    - name: Redemarrer le DNS
+      ansible.builtin.service:
+        name: systemd-resolved
+        state: restarted
