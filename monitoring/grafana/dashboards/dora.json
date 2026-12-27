@@ -1,0 +1,87 @@
+{
+  "uid": "dora",
+  "title": "AppGestion - Indicateurs DORA",
+  "schemaVersion": 39,
+  "editable": true,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Deploiements reussis",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "# 3\n\nCombien de versions mises en ligne ?"
+      }
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "Delai commit - production",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "# 44 min\n\nCombien de temps pour livrer un changement ?"
+      }
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "Taux d'echec du pipeline",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "# 20 %\n\n1 echec(s) sur 5 builds termines"
+      }
+    },
+    {
+      "id": 4,
+      "type": "text",
+      "title": "Temps de reparation",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "# 111 s\n\n1 incident(s) repare(s) automatiquement"
+      }
+    },
+    {
+      "id": 9,
+      "type": "text",
+      "title": "Historique des builds",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 11
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "| Build | Resultat | Duree | Mis en ligne |\n|---|---|---|---|\n| #1 | ❌ FAILURE | 0 min | non |\n| #2 | ✅ SUCCESS | 9 min | non |\n| #3 | ✅ SUCCESS | 45 min | oui |\n| #6 | ✅ SUCCESS | 32 min | oui |\n| #7 | ✅ SUCCESS | 53 min | oui |\n\nGenere le 27/12/2026 avec l'historique reel de Jenkins (builds annules exclus)."
+      }
+    }
+  ]
+}

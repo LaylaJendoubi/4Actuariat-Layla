@@ -84,12 +84,22 @@ pipeline {
         // ---------------- LIVRAISON CONTINUE ----------------
         stage('8 - Images Docker') {
             steps {
-                retry(3) { sh 'docker build -t $BACKEND:$TAG backend' }
-                retry(3) { sh 'docker build -t $FRONTEND:$TAG frontend' }
+                retry(3) { sh 'docker build --network host -t $BACKEND:$TAG backend' }
+                retry(3) { sh 'docker build --network host -t $FRONTEND:$TAG frontend' }
             }
         }
 
-        stage('9 - Push DockerHub') {
+        // DevSecOps : cherche les failles et garde les rapports, sans bloquer la livraison
+        stage('9 - Securite Trivy') {
+            steps {
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    sh 'bash scripts/securite.sh $TAG'
+                }
+                archiveArtifacts artifacts: 'rapports/trivy-*.txt', allowEmptyArchive: true
+            }
+        }
+
+        stage('10 - Push DockerHub') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
                         usernameVariable: 'HUB_USER', passwordVariable: 'HUB_PASS')]) {
@@ -106,7 +116,7 @@ pipeline {
         }
 
         // ---------------- DEPLOIEMENT CONTINU ----------------
-        stage('10 - Demarrer Kubernetes') {
+        stage('11 - Demarrer Kubernetes') {
             steps {
                 sh '''
                     sudo -n -u vagrant -H /usr/local/bin/minikube start
@@ -118,7 +128,7 @@ pipeline {
             }
         }
 
-        stage('11 - Deploiement') {
+        stage('12 - Deploiement') {
             steps {
                 sh '''
                     kubectl apply -f k8s/mysql-deployment.yaml
@@ -136,11 +146,11 @@ pipeline {
             }
         }
 
-        stage('12 - Monitoring') {
+        stage('13 - Monitoring') {
             steps { sh 'bash scripts/deployer-monitoring.sh' }
         }
 
-        stage('13 - Test final') {
+        stage('14 - Test final') {
             steps {
                 retry(5) {
                     sleep 10
